@@ -2,6 +2,7 @@ import { isGatewayReauthRequired } from '@hermes/shared'
 import { useStore } from '@nanostores/react'
 import { useEffect, useRef, useState } from 'react'
 
+import { AgentUserDeviceSetting } from '@/app/agent-settings/user-device-setting'
 import { RemoteSetupFields } from '@/components/remote-setup/fields'
 import { useRemoteSetup } from '@/components/remote-setup/use-remote-setup'
 import { Button } from '@/components/ui/button'
@@ -23,13 +24,16 @@ import {
 } from '@/store/connections'
 import { managedUpdatesSupported } from '@/store/managed-updates'
 import { notify, notifyError, readableError } from '@/store/notifications'
+import { $activeGatewayProfile } from '@/store/profile'
 import { requestRoute } from '@/store/recovery-requests'
+import { $connection } from '@/store/session'
 import { usePortalShell } from '@/store/shell-variant'
 
 import { CloudModePanel } from './cloud-mode-panel'
 import { CloudSignInPendingRow } from './cloud-sign-in-pending'
 import { ConnectionsRegistrySection } from './connections-registry'
 import { CONTROL_TEXT } from './constants'
+import { GatewayAutostartSetting, useGatewayAutostartShown } from './gateway-autostart-setting'
 import { type GatewayMode, GatewayModeSection } from './gateway-mode-section'
 import { KeychainEncryptionSetting, useKeychainEncryption } from './keychain-encryption-setting'
 import { ManagedUpdatesSection } from './managed-updates-section'
@@ -953,6 +957,13 @@ function GatewayDiagnosticsRows({ keychain }: { keychain: ReturnType<typeof useK
   )
 }
 
+function ClassicUserDeviceSetting() {
+  const connection = useStore($connection)
+  const profile = useStore($activeGatewayProfile)
+
+  return <AgentUserDeviceSetting owner={{ connectionId: connection?.connectionId || 'local', profile }} />
+}
+
 interface GatewayPageTailProps {
   keychain: ReturnType<typeof useKeychainEncryption>
   /** A subpage view: only the diagnostics, never the registry editors. */
@@ -964,6 +975,7 @@ function GatewayPageTail({ keychain, standalone }: GatewayPageTailProps) {
   const { t } = useI18n()
   const redesign = usePortalShell()
   const webAccessAvailable = useWebAccessAvailable()
+  const autostartShown = useGatewayAutostartShown()
 
   return redesign ? (
     standalone ? (
@@ -999,11 +1011,19 @@ function GatewayPageTail({ keychain, standalone }: GatewayPageTailProps) {
     )
   ) : (
     <>
+      {/* Classic only (the redesign shows it under System); parity with settings-manifest (local active target). */}
+      {autostartShown ? (
+        <div className="mt-5" id={settingElementId(SETTING_IDS.gateway.gatewayAutostart)}>
+          <GatewayAutostartSetting />
+        </div>
+      ) : null}
       <div className="mt-6 grid gap-1">
         <GatewayDiagnosticsRows keychain={keychain} />
       </div>
       {/* Preserve the full legacy page outside subpage navigation, without
         mounting registry editors in connection-only or recovery views. */}
+      {/* Classic has no agent pages: the agent it is talking to gets its row on the primary gateway page. */}
+      <ClassicUserDeviceSetting />
       {standalone ? null : (
         <>
           <ConnectionsRegistrySection />
