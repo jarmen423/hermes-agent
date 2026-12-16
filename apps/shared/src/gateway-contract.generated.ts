@@ -934,6 +934,7 @@ export interface ProviderLimit {
 export interface ProviderUsage {
   windows?: ProviderUsageWindow[]
   accounts?: ProviderUsageAccount[] | null
+  last_known?: ProviderUsageLastKnown | null
   on_demand?: boolean | null
   unavailable?: boolean | null
   model_shares?: ProviderUsageShare[] | null
@@ -958,6 +959,14 @@ export interface ProviderUsageAccount {
   windows?: ProviderUsageWindow[]
   state: 'ready' | 'limited' | 'unknown' | 'unavailable'
   resets_at?: string | null
+}
+/** ``hermes_cli/model_picker_usage.py::wire_last_known`` — the single-account provider's last good reading after a refresh that started later failed: a dated reference, never a live gauge. ``reason`` says whether the usage endpoint throttled the read (HTTP 429) or it failed otherwise; ``retry_at`` is when the next background read is allowed (ISO); ``expires_at`` (ISO) is when the reading reaches its bounded age and must no longer be shown, even if no new catalog arrives. */
+export interface ProviderUsageLastKnown {
+  windows: ProviderUsageWindow[]
+  as_of: string
+  expires_at: string
+  reason: 'throttled' | 'failed'
+  retry_at: string
 }
 /** One model's share of the usage so far: a proportion of one allowance, not a per-model cap. */
 export interface ProviderUsageShare {
@@ -5185,6 +5194,7 @@ export interface PromptHistoryAddParams {
 }
 export interface PromptHistoryAddResult {
   ok: boolean
+  remembered: boolean
 }
 export interface CommandObserveParams {
   session_id: string
@@ -5849,6 +5859,7 @@ export interface CanonicalReplaceQueuedParams {
   admission_id: string
   submission_id: string
   text: string
+  surface?: 'desktop' | 'tui' | 'cli' | null
   attachments?: CanonicalAttachment[] | null
   display_kind?: 'hidden' | null
   title_preview?: string | null
@@ -6392,6 +6403,7 @@ export interface GatewayReadyPayload {
   replay_epoch: string
   heartbeat?: boolean | null
   session_authority?: boolean | null
+  reply_surface?: boolean | null
   skin_etag?: string
   skin_profile?: string | null
   profile_skins?: Record<string, SkinPayload> | null
@@ -7755,9 +7767,9 @@ export interface CanonicalRpcMethods {
   'profiles.list': { params: CanonicalProfilesParams; result: CanonicalProfilesResult }
   /** Retire a queued admission; a started one is interrupted in the same call. */
   'prompt.cancel': { params: PromptCancelParams; result: AdmissionStatus }
-  /** Append one prompt the owner sent from Desktop to the profile's prompt history (skipped when it repeats the newest entry). */
+  /** Append one prompt the owner sent from Desktop to the profile's prompt history (skipped when it repeats the newest entry or has a credential shape). */
   'prompt.history.add': { params: PromptHistoryAddParams; result: PromptHistoryAddResult }
-  /** The machine owner's prompt history (`<profile home>/.hermes_history`, the file the classic CLI and the TUI complete from), for Desktop's composer suggestions. */
+  /** The machine owner's prompt history (`<profile home>/.hermes_history`, the file the classic CLI and the TUI complete from), for Desktop's composer suggestions. A prompt with a credential shape is left out. */
   'prompt.history.list': { params: ProfileParams; result: PromptHistoryListResult }
   /** Current receipt of one admission the caller submitted (or controls). */
   'prompt.receipt': { params: PromptReceiptParams; result: PromptReceiptResult }
