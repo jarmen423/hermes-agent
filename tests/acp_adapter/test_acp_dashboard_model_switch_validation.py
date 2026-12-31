@@ -35,11 +35,22 @@ def _acp_agent():
 
 def _state(**agent_attrs):
     import threading
-    return types.SimpleNamespace(
+    idle = threading.Event()
+    idle.set()
+    state = types.SimpleNamespace(
         session_id="s1", cwd=".", model="claude-sonnet-5",
-        is_running=False, command_op=False, queued_prompts=[], runtime_lock=threading.Lock(),
+        is_running=False, command_op=False, closed=False, turn_idle=idle,
+        release=None, queued_prompts=[], runtime_lock=threading.Lock(),
         agent=types.SimpleNamespace(
             provider="anthropic", base_url="https://api.anthropic.com", api_key="k", **agent_attrs))
+    def _release(*, clear_running=False, clear_command=False):
+        if clear_running:
+            state.is_running = False
+        if clear_command:
+            state.command_op = False
+        return False
+    state.release = _release
+    return state
 
 
 def test_acp_and_dashboard_reject_what_switch_model_rejects(monkeypatch):

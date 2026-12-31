@@ -27,7 +27,7 @@ def _cancelled(state: Any) -> bool:
 
 
 def _requeue(events: list[tuple[dict, str]]) -> None:
-    from tools.process_registry import process_registry
+    from terminal_backends.process_registry import process_registry
 
     for event, _text in events:
         process_registry.completion_queue.put(event)
@@ -45,13 +45,13 @@ async def run_background_followups(
     queued. When liveness first reports false, a second drain closes the window in
     which the first drain ran just before publication.
     """
-    from tools.async_delegation import (
+    from agent.subagents.background import (
         claim_event_delivery,
         complete_event_delivery,
         has_live_for_session,
         release_event_delivery,
     )
-    from tools.process_registry import process_registry
+    from terminal_backends.process_registry import process_registry
 
     def drain() -> list[tuple[dict, str]]:
         return process_registry.drain_notifications(

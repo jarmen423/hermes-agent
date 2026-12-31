@@ -15,7 +15,7 @@ from acp_adapter.session import SessionState
 
 
 def _server() -> HermesACPAgent:
-    server = HermesACPAgent.__new__(HermesACPAgent)
+    server = object.__new__(HermesACPAgent)
     server.session_manager = SimpleNamespace(save_session=lambda _sid: None)
     server._conn = None
     server._send_usage_update = AsyncMock()
@@ -36,7 +36,7 @@ def _state() -> SessionState:
 
 @pytest.mark.asyncio
 async def test_finish_turn_waits_for_real_delegation_and_ingests_its_completion() -> None:
-    from tools.async_delegation import (
+    from agent.subagents.background import (
         _reset_for_tests,
         dispatch_async_delegation,
         get_durable_delegation,
@@ -98,7 +98,7 @@ async def test_finish_turn_waits_for_real_delegation_and_ingests_its_completion(
 
 @pytest.mark.asyncio
 async def test_finish_turn_returns_immediately_when_no_delegation_is_live() -> None:
-    from tools.async_delegation import _reset_for_tests
+    from agent.subagents.background import _reset_for_tests
 
     server, state = _server(), _state()
     try:
@@ -118,7 +118,7 @@ async def test_finish_turn_returns_immediately_when_no_delegation_is_live() -> N
 async def test_followup_prompt_runs_before_finish_turn_releases_the_session() -> None:
     """The follow-up inherits the outer RPC's lease (is_running stays True) and a
     queued user prompt waits until after the completion turn, not before it."""
-    from tools.async_delegation import _reset_for_tests
+    from agent.subagents.background import _reset_for_tests
 
     server, state = _server(), _state()
     order: list[str] = []
@@ -145,13 +145,13 @@ async def test_followup_prompt_runs_before_finish_turn_releases_the_session() ->
         return [notification] if drain_state["calls"] == 1 else []
 
     with patch.object(server, "_drain_queued_prompts", fake_drain), \
-         patch("tools.async_delegation.has_live_for_session", return_value=False), \
+         patch("agent.subagents.background.has_live_for_session", return_value=False), \
          patch(
-             "tools.process_registry.process_registry.drain_notifications",
+             "terminal_backends.process_registry.process_registry.drain_notifications",
              side_effect=fake_drain_notifications,
          ), \
-         patch("tools.async_delegation.claim_event_delivery", return_value="claim"), \
-         patch("tools.async_delegation.complete_event_delivery"):
+         patch("agent.subagents.background.claim_event_delivery", return_value="claim"), \
+         patch("agent.subagents.background.complete_event_delivery"):
         await server._finish_turn(
             state, "acp-session", None, {"messages": [], "final_response": ""}, "hermes-head", False
         )
@@ -179,13 +179,13 @@ async def test_unaccepted_followup_releases_claim_and_requeues_completion(outcom
     server.prompt = unaccepted_prompt  # type: ignore[method-assign]
     with (
         patch(
-            "tools.process_registry.process_registry.drain_notifications",
+            "terminal_backends.process_registry.process_registry.drain_notifications",
             return_value=[(event, "child done")],
         ),
-        patch("tools.process_registry.process_registry.completion_queue.put") as requeue,
-        patch("tools.async_delegation.claim_event_delivery", return_value="claim") as claim,
-        patch("tools.async_delegation.release_event_delivery") as release,
-        patch("tools.async_delegation.complete_event_delivery") as complete,
+        patch("terminal_backends.process_registry.process_registry.completion_queue.put") as requeue,
+        patch("agent.subagents.background.claim_event_delivery", return_value="claim") as claim,
+        patch("agent.subagents.background.release_event_delivery") as release,
+        patch("agent.subagents.background.complete_event_delivery") as complete,
     ):
         if outcome == "cancelled":
             response = await server._finish_turn(
@@ -218,13 +218,13 @@ async def test_followup_on_cancelled_session_never_touches_the_queue() -> None:
     server.prompt = should_not_run  # type: ignore[method-assign]
     with (
         patch(
-            "tools.process_registry.process_registry.drain_notifications",
+            "terminal_backends.process_registry.process_registry.drain_notifications",
             return_value=[(event, "child done")],
         ) as drain,
-        patch("tools.process_registry.process_registry.completion_queue.put") as requeue,
-        patch("tools.async_delegation.claim_event_delivery", return_value="claim") as claim,
-        patch("tools.async_delegation.release_event_delivery") as release,
-        patch("tools.async_delegation.complete_event_delivery") as complete,
+        patch("terminal_backends.process_registry.process_registry.completion_queue.put") as requeue,
+        patch("agent.subagents.background.claim_event_delivery", return_value="claim") as claim,
+        patch("agent.subagents.background.release_event_delivery") as release,
+        patch("agent.subagents.background.complete_event_delivery") as complete,
     ):
         await server._run_background_followups(state, "acp-session")
 

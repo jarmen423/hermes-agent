@@ -1,4 +1,4 @@
-"""ACP permission bridging for Hermes dangerous-command approvals."""
+"""ACP permission cards for Hermes dangerous-command approvals."""
 
 from __future__ import annotations
 
@@ -74,6 +74,7 @@ def _map_outcome_to_hermes(outcome: object, *, allowed_option_ids: set[str]) -> 
     return _OPTION_ID_TO_HERMES.get(outcome.option_id, "deny")
 
 
+# The two below serve ``edit_approval.make_acp_edit_approval_requester`` only; they go when it goes.
 def await_permission(
     request_permission_fn: Callable, loop: asyncio.AbstractEventLoop, session_id: str, *,
     tool_call, options: list[PermissionOption], timeout: float, what: str,
